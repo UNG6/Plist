@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyTube Music Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #111827; /* Dark background */
+            color: #f3f4f6;
+        }
+        .d-none { display: none; }
+        .card {
+            background-color: #1f2937;
+            border-radius: 0.75rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .btn-primary {
+            background-color: #ef4444; /* Red */
+            color: white;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #dc2626;
+        }
+        .btn-primary:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        .tab-active {
+            border-bottom: 2px solid #ef4444;
+            color: #ef4444;
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #ef4444;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-8">
+            <div class="flex items-center space-x-3">
+                <i class="fa-brands fa-youtube text-3xl text-red-500"></i>
+                <h1 class="text-2xl md:text-3xl font-bold text-white">MyTube Music Hub</h1>
+            </div>
+            <div id="user-profile" class="d-none items-center space-x-3">
+                <span id="user-name" class="hidden md:block text-gray-300"></span>
+                <img id="user-image" class="w-10 h-10 rounded-full" alt="User profile">
+            </div>
+        </header>
+
+        <!-- Address Display for Debugging -->
+        <div id="address-display" class="mb-4 p-3 bg-yellow-200 text-yellow-800 rounded-lg text-sm font-mono"></div>
+
+        <!-- Error View -->
+        <div id="error-view" class="mt-8 d-none"></div>
+        
+        <!-- Login View -->
+        <div id="login-view" class="text-center py-20">
+            <h2 class="text-4xl font-bold mb-4">나만의 유튜브 음악 허브</h2>
+            <p class="text-lg text-gray-400 mb-8">Google 계정으로 로그인하여<br>내 모든 플레이리스트를 한 곳에서 관리하고 새로운 음악을 추천받으세요.</p>
+            <button id="auth-button" class="btn-primary font-bold py-3 px-8 rounded-full shadow-lg flex items-center mx-auto" disabled>
+                <i class="fa-solid fa-spinner fa-spin mr-3"></i>
+                인증 서비스 로딩 중...
+            </button>
+        </div>
+
+        <!-- Loading View -->
+        <div id="loading-view" class="d-none text-center py-20">
+            <div class="spinner mx-auto mb-4"></div>
+            <p class="text-lg text-gray-400" id="loading-text">데이터를 불러오는 중입니다...</p>
+        </div>
+
+        <!-- Playlists Selection View -->
+        <div id="playlists-view" class="d-none">
+            <h2 class="text-2xl font-bold mb-4">플레이리스트 선택</h2>
+            <p class="text-gray-400 mb-6">라이브러리로 가져올 음악 플레이리스트를 선택하세요.</p>
+            <div id="playlists-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+                <!-- Playlist items will be injected here -->
+            </div>
+            <button id="import-button" class="btn-primary font-bold py-3 px-8 rounded-full shadow-lg">
+                가져오기
+            </button>
+        </div>
+
+        <!-- Main Content View -->
+        <div id="content-view" class="d-none">
+            <div class="border-b border-gray-700 mb-6">
+                <nav class="flex space-x-8" aria-label="Tabs">
+                    <button id="tab-library" class="tab-library-btn py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-400 hover:text-gray-200 hover:border-gray-500 tab-active">내 라이브러리</button>
+                    <button id="tab-recommendations" class="tab-recommendations-btn py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-400 hover:text-gray-200 hover:border-gray-500">새로운 추천</button>
+                </nav>
+            </div>
+            
+            <div id="video-player-container" class="mb-6 sticky top-4 z-10 hidden">
+                 <div id="video-player" class="aspect-video"></div>
+                 <button id="close-player" class="absolute top-2 right-2 bg-gray-900/50 text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-gray-800/70">&times;</button>
+            </div>
+
+            <div id="library-content">
+                 <!-- Library items will be injected here -->
+            </div>
+            <div id="recommendations-content" class="hidden">
+                 <!-- Recommendation items will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://accounts.google.com/gsi/client" async defer onload="gisLoaded()"></script>
+    <script src="https://apis.google.com/js/api.js" async defer onload="gapiLoaded()"></script>
+    <script type="text/javascript">
+    
+    // --- 1. CONFIGURATION & GLOBAL VARIABLES ---
+    const API_KEY = 'AIzaSyDVbmGHVFtgWpRJpogc4aUOhvfaJfvDFzU';
+    const CLIENT_ID = '610293086966-7vaemtcd4e607dbmto8fjv0ee99trgg4.apps.googleusercontent.com';
+    const SCOPES = 'https://www.googleapis.com/auth/youtube.readonly';
+
+    let tokenClient;
+    let allPlaylistItems = [];
+    let isGisLoaded = false;
+    let isGapiLoaded = false;
+
+
+    // --- 2. INITIALIZATION ---
+    
+    // Helper to display current address for debugging
+    document.addEventListener('DOMContentLoaded', () => {
+        const addressDisplay = document.getElementById('address-display');
+        if (addressDisplay) {
+            addressDisplay.innerHTML = `이 주소를 복사하여 Google Cloud Console에 등록하세요: <br><strong>${window.location.origin}</strong>`;
+        }
+    });
+    
+    function gisLoaded() {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID,
+            scope: SCOPES,
+            callback: handleTokenResponse,
+        });
+        isGisLoaded = true;
+        checkAllLoaded();
+    }
+    
+    function gapiLoaded() {
+        gapi.load('client', initializeGapiClient);
+    }
+    
+    async function initializeGapiClient() {
+        try {
+            await gapi.client.init({
+                apiKey: API_KEY,
+                discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/youtube/v3/rest'],
+            });
+            isGapiLoaded = true;
+            checkAllLoaded();
+        } catch (err) {
+            console.error('Error initializing GAPI client:', err);
+            const errorMessage = `Google API 클라이언트 초기화에 실패했습니다. <br>API 키가 올바른지, YouTube Data API v3가 사용 설정되었는지 확인해주세요. <br>세부 정보: ${err.details || err.message || '알 수 없음'}`;
+            displayError(errorMessage);
+        }
+    }
+
+    function checkAllLoaded() {
+        if (isGisLoaded && isGapiLoaded) {
+            const authButton = document.getElementById('auth-button');
+            authButton.disabled = false;
+            authButton.innerHTML = '<i class="fa-brands fa-google mr-3"></i> Google로 로그인';
+        }
+    }
+
+    // --- 3. AUTHENTICATION ---
+    document.getElementById('auth-button').addEventListener('click', () => {
+        if (tokenClient) {
+            tokenClient.requestAccessToken({ prompt: 'consent' });
+        } else {
+            // This part should not be reached now, but kept as a safeguard.
+            displayError("Google 인증 서비스가 아직 준비되지 않았습니다. 잠시 후 다시 시도해주세요.");
+        }
+    });
+
+    async function handleTokenResponse(resp) {
+        if (resp.error) {
+            displayError(`인증 오류: ${resp.error}`);
+            return;
+        }
+        gapi.client.setToken(resp);
+        updateUi('loading');
+        await loadUserProfile();
+    }
+    
+    async function loadUserProfile() {
+        try {
+            const response = await gapi.client.youtube.channels.list({
+                part: 'snippet',
+                mine: true
+            });
+            if (response.result.items && response.result.items.length > 0) {
+                const channel = response.result.items[0];
+                const profile = {
+                    name: channel.snippet.title,
+                    imageUrl: channel.snippet.thumbnails.default.url,
+                };
+                updateUi('playlists', profile);
+                await loadPlaylists();
+            } else {
+                displayError('사용자 채널 정보를 찾을 수 없습니다.');
+            }
+        } catch (err) {
+            console.error('Error loading user profile:', err);
+            const errorMessage = `오류 발생: 사용자 정보를 가져오지 못했습니다. <br>원인: ${err.result?.error?.message || '알 수 없는 오류'}<br>API 키와 YouTube Data API v3 사용 설정을 다시 확인해주세요.`;
+            displayError(errorMessage);
+        }
+    }
+
+
+    // --- 4. DATA FETCHING ---
+    async function loadPlaylists() {
+        const container = document.getElementById('playlists-container');
+        try {
+            let playlists = [];
+            let nextPageToken = '';
+            do {
+                const response = await gapi.client.youtube.playlists.list({
+                    part: 'snippet,contentDetails',
+                    mine: true,
+                    maxResults: 50,
+                    pageToken: nextPageToken,
+                });
+                playlists = playlists.concat(response.result.items);
+                nextPageToken = response.result.nextPageToken;
+            } while (nextPageToken);
+
+            container.innerHTML = playlists.map(list => `
+                <label class="card p-3 flex flex-col items-center space-y-2">
+                    <input type="checkbox" value="${list.id}" class="form-checkbox h-5 w-5 text-red-600 rounded">
+                    <img src="${list.snippet.thumbnails.medium.url}" class="w-full h-auto rounded-md aspect-square object-cover">
+                    <span class="text-xs text-center font-medium line-clamp-2">${list.snippet.title}</span>
+                </label>
+            `).join('');
+        } catch (err) {
+            console.error('Error loading playlists:', err);
+            displayError(`플레이리스트를 불러오는 데 실패했습니다: ${err.result?.error?.message || '알 수 없는 오류'}`);
+        }
+    }
+    
+    document.getElementById('import-button').addEventListener('click', async () => {
+        const selectedIds = Array.from(document.querySelectorAll('#playlists-container input:checked')).map(el => el.value);
+        if (selectedIds.length === 0) {
+            alert('가져올 플레이리스트를 하나 이상 선택해주세요.');
+            return;
+        }
+
+        updateUi('loading', null, "선택한 플레이리스트의 노래를 가져오는 중입니다...");
+        allPlaylistItems = [];
+
+        try {
+            for (const id of selectedIds) {
+                let nextPageToken = '';
+                do {
+                    const response = await gapi.client.youtube.playlistItems.list({
+                        part: 'snippet',
+                        playlistId: id,
+                        maxResults: 50,
+                        pageToken: nextPageToken,
+                    });
+                    allPlaylistItems = allPlaylistItems.concat(response.result.items);
+                    nextPageToken = response.result.nextPageToken;
+                } while (nextPageToken);
+            }
+            updateUi('content');
+            displayLibrary();
+        } catch (err) {
+             console.error('Error importing songs:', err);
+             displayError(`노래를 가져오는 데 실패했습니다: ${err.result?.error?.message || '알 수 없는 오류'}`);
+        }
+    });
+    
+    async function fetchRecommendations() {
+        const recommendationsContainer = document.getElementById('recommendations-content');
+        if (recommendationsContainer.innerHTML !== '') return; // Already loaded
+
+        recommendationsContainer.innerHTML = '<div class="spinner mx-auto"></div>';
+
+        try {
+            const seedVideos = allPlaylistItems.sort(() => 0.5 - Math.random()).slice(0, 5);
+            let recommendations = [];
+            
+            for (const video of seedVideos) {
+                const videoId = video.snippet.resourceId.videoId;
+                const response = await gapi.client.youtube.search.list({
+                    part: 'snippet',
+                    relatedToVideoId: videoId,
+                    type: 'video',
+                    maxResults: 5,
+                });
+                recommendations = recommendations.concat(response.result.items);
+            }
+            // Remove duplicates
+            const uniqueRecommendations = Array.from(new Map(recommendations.map(item => [item.id.videoId, item])).values());
+            displayRecommendations(uniqueRecommendations);
+        } catch (err) {
+            console.error('Error fetching recommendations:', err);
+            recommendationsContainer.innerHTML = '<p class="text-center text-gray-400">추천 항목을 불러오는 데 실패했습니다.</p>';
+        }
+    }
+
+
+    // --- 5. UI DISPLAY & INTERACTIONS ---
+    function displayLibrary() {
+        const container = document.getElementById('library-content');
+        container.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                ${allPlaylistItems.map(item => createVideoCard(item.snippet)).join('')}
+            </div>
+        `;
+        addCardClickListeners();
+    }
+    
+    function displayRecommendations(items) {
+        const container = document.getElementById('recommendations-content');
+        container.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                 ${items.map(item => createVideoCard(item.snippet)).join('')}
+            </div>
+        `;
+        addCardClickListeners();
+    }
+
+    function createVideoCard(snippet) {
+         const videoId = snippet.resourceId?.videoId || snippet.videoId;
+         if (!videoId || !snippet.thumbnails?.medium?.url) return ''; // Skip invalid items
+        return `
+            <div class="card space-y-2 overflow-hidden" data-video-id="${videoId}">
+                <img src="${snippet.thumbnails.medium.url}" class="w-full h-auto object-cover aspect-video" loading="lazy">
+                <div class="p-2">
+                    <h3 class="font-bold text-sm text-white line-clamp-2">${snippet.title}</h3>
+                    <p class="text-xs text-gray-400 line-clamp-1">${snippet.channelTitle}</p>
+                </div>
+            </div>
+        `;
+    }
+    
+    function addCardClickListeners() {
+        document.querySelectorAll('.card[data-video-id]').forEach(card => {
+            card.addEventListener('click', () => {
+                const videoId = card.dataset.videoId;
+                const playerContainer = document.getElementById('video-player-container');
+                playerContainer.classList.remove('hidden');
+                
+                const playerDiv = document.getElementById('video-player');
+                playerDiv.innerHTML = `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${videoId}?autoplay=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+                
+                playerContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+    }
+
+    document.getElementById('close-player').addEventListener('click', () => {
+        document.getElementById('video-player-container').classList.add('hidden');
+        document.getElementById('video-player').innerHTML = '';
+    });
+    
+    document.getElementById('tab-library').addEventListener('click', () => switchTab('library'));
+    document.getElementById('tab-recommendations').addEventListener('click', () => {
+        switchTab('recommendations');
+        fetchRecommendations();
+    });
+
+    function switchTab(activeTab) {
+        const tabs = ['library', 'recommendations'];
+        tabs.forEach(tab => {
+            document.getElementById(`tab-${tab}`).classList.toggle('tab-active', tab === activeTab);
+            document.getElementById(`${tab}-content`).classList.toggle('hidden', tab !== activeTab);
+        });
+    }
+    
+    function updateUi(view, data = null, loadingMessage = "데이터를 불러오는 중입니다...") {
+        const views = {
+            login: document.getElementById('login-view'),
+            loading: document.getElementById('loading-view'),
+            playlists: document.getElementById('playlists-view'),
+            content: document.getElementById('content-view')
+        };
+        const errorView = document.getElementById('error-view');
+        errorView.classList.add('d-none'); // 에러 메시지 숨기기
+
+        for (const key in views) {
+            views[key].classList.toggle('d-none', key !== view);
+        }
+
+        if (view === 'loading') {
+            document.getElementById('loading-text').textContent = loadingMessage;
+        }
+
+        if (data && (view === 'playlists' || view === 'content')) {
+            const profileDiv = document.getElementById('user-profile');
+            document.getElementById('user-name').textContent = data.name;
+            document.getElementById('user-image').src = data.imageUrl;
+            profileDiv.classList.remove('d-none');
+            profileDiv.classList.add('flex');
+        }
+    }
+    
+    function displayError(message) {
+        const errorView = document.getElementById('error-view');
+        const loginView = document.getElementById('login-view');
+        const loadingView = document.getElementById('loading-view');
+        const playlistsView = document.getElementById('playlists-view');
+
+        // 다른 모든 뷰 숨기기
+        loginView.classList.add('d-none');
+        loadingView.classList.add('d-none');
+        playlistsView.classList.add('d-none');
+
+        // 에러 메시지 보여주기
+        errorView.innerHTML = `<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative" role="alert">
+            <strong class="font-bold">앗, 문제가 발생했습니다!</strong>
+            <span class="block sm:inline mt-2">${message}</span>
+        </div>`;
+        errorView.classList.remove('d-none');
+    }
+    </script>
+</body>
+</html>
+
